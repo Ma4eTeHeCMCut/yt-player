@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Учись с YouTube</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14202b">
+<style>
+:root{--bg:#eef1f4;--ink:#14202b;--mut:#6b7885;--acc:#1f5eff;--ok:#12805c;--bad:#c23b3b;--card:#fff;--line:#d8dee4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button{font:inherit;cursor:pointer}
+#bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;background:var(--ink);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 8px) 8px 8px}
+#bar button{background:none;border:0;color:#fff;font-size:26px;width:44px;height:44px;line-height:1}
+#stat{font-variant-numeric:tabular-nums;font-weight:600;font-size:17px}
+main{max-width:640px;margin:0 auto;padding:12px}
+#stage{position:relative;width:100%;aspect-ratio:1/1;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:600;padding:16px}
+#stage.on{aspect-ratio:16/9;background:#000;border:0;padding:0}
+#stage iframe,#yt{position:absolute;inset:0;width:100%;height:100%}
+.steps p{margin:18px 0 8px;font-weight:600}
+textarea{width:100%;height:120px;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px ui-monospace,monospace;background:#fff;resize:vertical}
+.btn{display:block;width:100%;padding:13px;border:0;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;margin-top:8px}
+.btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+.err{color:var(--bad);margin-top:8px;font-size:14px}
+.hide{display:none!important}
+#tl{list-style:none;margin:12px 0 0;padding:0}
+#tl li{display:flex;gap:10px;padding:11px 12px;background:var(--card);border-bottom:1px solid var(--line);cursor:pointer}
+#tl li.cur{border-left:4px solid var(--acc);padding-left:8px}
+#tl li.done .t{color:var(--ok)}
+#tl .ts{color:var(--mut);font-variant-numeric:tabular-nums;min-width:48px}
+#quiz{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+#qc{color:var(--mut);font-size:14px}
+#qt{font-weight:600;font-size:18px;margin:6px 0 12px}
+#qo label{display:flex;gap:10px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+#qo label.ok,#qo button.ok{border-color:var(--ok);background:#e6f4ee}
+#qo label.no,#qo button.no{border-color:var(--bad);background:#f9e8e8}
+#qo input[type=text]{width:100%;padding:12px;font-size:17px;border:1px solid var(--line);border-radius:8px}
+#fb{min-height:22px;margin-top:8px;font-weight:600}
+#side{position:fixed;inset:0 auto 0 0;width:min(86vw,340px);background:#fff;z-index:20;transform:translateX(-102%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:2px 0 12px #0003}
+#side.open{transform:none}
+#side header{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;border-bottom:1px solid var(--line);font-weight:700}
+#side header button{background:none;border:0;font-size:24px}
+#hist{flex:1;overflow:auto;padding:4px 0}
+#hist h4{margin:14px 14px 4px;color:var(--mut);font-size:13px;font-weight:600}
+.hi{padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.hi b{display:block;font-size:15px}.hi span{color:var(--mut);font-size:13px}
+#side .btn{margin:10px;width:calc(100% - 20px)}
+#shade{position:fixed;inset:0;background:#0006;z-index:15}
+@media (orientation:landscape) and (max-height:520px){
+ #bar,#tl,.rw,#side,#shade,.steps{display:none!important}
+ main{max-width:none;padding:0}
+ #stage,#stage.on{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0}
+ #quiz{position:fixed;inset:0;z-index:10;margin:0;border:0;border-radius:0;background:#000b;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:10px 16px}
+ #qc{color:#cfd6dd}#qt{font-size:19px;margin:2px 0}
+ #qo.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ #qo.grid button{padding:16px 8px;border-radius:8px;border:1px solid #fff6;background:#fff2;color:#fff;font-size:17px}
+ #qo input[type=text]{width:calc(100% - 110px);display:inline-block}
+ #qo .inl{display:flex;gap:8px}#qo .inl .btn{width:100px;margin:0}
+ #fb{color:#fff}
+}
+@media (orientation:portrait),(min-height:521px){#qo.grid button{display:none}}
+</style>
+</head>
+<body>
+<div id="bar">
+ <button id="menu" aria-label="История">☰</button>
+ <div id="stat">00:00:00 • —</div>
+ <button id="plus" aria-label="Новое видео">+</button>
+</div>
+<main>
+ <div id="stage"><span id="ph">Следуйте инструкциям ниже</span><div id="yt" class="hide"></div></div>
+
+ <section id="s1" class="steps">
+  <p>Шаг 1. Скопируй промт и вставь в нейросеть вместе со ссылкой на видео</p>
+  <button class="btn alt" id="copy">СКОПИРОВАТЬ</button>
+  <p>Шаг 2. Вставь результат от нейросети в окошко ниже</p>
+  <textarea id="inp" placeholder="Вставь ответ нейросети"></textarea>
+  <p>Шаг 3. Нажми на кнопку Отобразить</p>
+  <button class="btn" id="show">ОТОБРАЗИТЬ</button>
+  <div class="err" id="err"></div>
+ </section>
+
+ <section id="s2" class="hide">
+  <ul id="tl"></ul>
+ </section>
+
+ <section id="quiz" class="hide">
+  <div id="qc"></div><div id="qt"></div><div id="qo"></div><div id="fb"></div>
+  <button class="btn" id="send">ОТВЕТИТЬ</button>
+ </section>
+
+ <button class="btn alt rw hide" id="rew">ПЕРЕСМОТРЕТЬ ОТРЕЗОК</button>
+</main>
+
+<div id="shade" class="hide"></div>
+<aside id="side">
+ <header><span>История</span><button id="close" aria-label="Закрыть">✕</button></header>
+ <div id="hist"></div>
+ <button class="btn alt" id="clear">ОЧИСТИТЬ ИСТОРИЮ</button>
+</aside>
+
+<script>
+const PROMPT=`Проанализируй это видео: [ВСТАВЬ ССЫЛКУ]
+
+Разбей его на смысловые блоки по 2-5 минут.
+Для каждого блока создай:
+- Таймкод начала и конца (в секундах)
+- Название блока
+- От 1 до 3 вопросов по содержанию блока (любые комбинации типов)
+
+Верни результат СТРОГО в формате JSON:
+{
+  "videoId": "ID видео с YouTube",
+  "blocks": [
+    {
+      "start": 0,
+      "end": 180,
+      "title": "Название блока",
+      "quiz": [
+        {"type": "multiple", "question": "Вопрос", "options": ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"], "answer": 0},
+        {"type": "input", "question": "Вопрос", "answer": "правильный ответ"}
+      ]
+    }
+  ]
+}
+
+Верни ТОЛЬКО JSON, без пояснений.`;
+
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const fmt=s=>{s=Math.floor(s);return pad(s/3600|0)+':'+pad(s%3600/60|0)+':'+pad(s%60)};
+const mmss=s=>{s=Math.floor(s);return (s/60|0)+':'+pad(s%60)};
+const T0=Date.now();
+let S=null,player=null,apiReady=false,pending=null,quizBlock=-1,qIdx=0,answered=false,tick=null,lastSave=0;
+
+/* PWA manifest */
+try{const m={name:'Учись с YouTube',short_name:'YT Учёба',display:'standalone',background_color:'#14202b',theme_color:'#14202b',start_url:'.'};
+const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/json'}));document.head.appendChild(l)}catch(e){}
+
+/* YouTube API */
+const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
+window.onYouTubeIframeAPIReady=()=>{apiReady=true;if(pending){const p=pending;pending=null;mountPlayer(p)}};
+
+/* Stats */
+function pct(){return S&&S.total?Math.round(S.correct/S.total*100):null}
+function allPct(){return null}
+setInterval(()=>{const p=pct();$('stat').textContent=fmt((Date.now()-T0)/1000)+' • '+(p===null?'—':p+'%')},500);
+
+/* History */
+const HK='ytlearn_history';
+const loadH=()=>{try{return JSON.parse(localStorage.getItem(HK))||[]}catch(e){return[]}};
+const saveH=h=>{try{localStorage.setItem(HK,JSON.stringify(h))}catch(e){}};
+function persist(){
+ if(!S)return;
+ S.spent=(S.spent||0)+(Date.now()-S.since)/1000;S.since=Date.now();
+ try{const t=player&&player.getVideoData&&player.getVideoData().title;if(t)S.title=t}catch(e){}
+ const h=loadH(),i=h.findIndex(x=>x.id===S.id);
+ const e={id:S.id,title:S.title||S.data.blocks[0].title,videoId:S.data.videoId,spent:S.spent,correct:S.correct,total:S.total,date:S.date,data:S.data,done:S.done,tried:S.tried};
+ if(i>=0)h[i]=e;else h.unshift(e);
+ saveH(h);
+}
+function renderHist(){
+ const h=loadH(),box=$('hist');box.innerHTML='';
+ if(!h.length){box.innerHTML='<h4>Пока пусто. Загрузи первое видео.</h4>';return}
+ let last='';
+ h.forEach(e=>{
+  const d=new Date(e.date),day=d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+  if(day!==last){const t=document.createElement('h4');t.textContent=day;box.appendChild(t);last=day}
+  const p=e.total?Math.round(e.correct/e.total*100)+'%':'—';
+  const el=document.createElement('div');el.className='hi';
+  const b=document.createElement('b');b.textContent=e.title;
+  const s=document.createElement('span');s.textContent=fmt(e.spent)+' • '+p+' • '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  el.append(b,s);el.onclick=()=>{persist();startSession(e.data,e);closeSide()};
+  box.appendChild(el);
+ });
+}
+const openSide=()=>{renderHist();$('side').classList.add('open');$('shade').classList.remove('hide')};
+const closeSide=()=>{$('side').classList.remove('open');$('shade').classList.add('hide')};
+$('menu').onclick=openSide;$('close').onclick=closeSide;$('shade').onclick=closeSide;
+$('clear').onclick=()=>{if(confirm('Очистить всю историю?')){saveH([]);renderHist()}};
+
+/* Parse */
+function parseData(txt){
+ let m=txt.match(/VIDEO_DATA\s*=\s*/);let s=m?txt.slice(m.index+m[0].length):txt;
+ const a=s.indexOf('{'),b=s.lastIndexOf('}');
+ if(a<0||b<a)throw new Error('JSON не найден в тексте');
+ const d=JSON.parse(s.slice(a,b+1).replace(/[“”]/g,'"'));
+ let id=String(d.videoId||'').trim();
+ const u=id.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);if(u)id=u[1];
+ if(!/^[\w-]{11}$/.test(id))throw new Error('Некорректный videoId');
+ if(!Array.isArray(d.blocks)||!d.blocks.length)throw new Error('Нет блоков');
+ d.videoId=id;
+ d.blocks=d.blocks.map((b,i)=>{
+  const st=+b.start,en=+b.end;
+  if(!(en>st))throw new Error('Блок '+(i+1)+': неверные таймкоды');
+  const qz=(Array.isArray(b.quiz)?b.quiz:[]).slice(0,3).filter(q=>q&&q.question&&(q.type==='input'||Array.isArray(q.options)));
+  return{start:st,end:en,title:String(b.title||'Блок '+(i+1)),quiz:qz};
+ });
+ return d;
+}
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(PROMPT)}catch(e){const t=document.createElement('textarea');t.value=PROMPT;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+ $('copy').textContent='СКОПИРОВАНО ✓';setTimeout(()=>$('copy').textContent='СКОПИРОВАТЬ',1500);
+};
+$('show').onclick=()=>{
+ try{const d=parseData($('inp').value);$('err').textContent='';persist();startSession(d)}
+ catch(e){$('err').textContent='Не удалось разобрать ответ: '+e.message}
+};
+
+/* Session */
+function startSession(data,saved){
+ stopTick();
+ S=saved?{id:saved.id,data,correct:saved.correct,total:saved.total,spent:saved.spent,title:saved.title,date:saved.date,done:saved.done||{},tried:saved.tried||{},since:Date.now()}
+        :{id:Date.now(),data,correct:0,total:0,spent:0,date:Date.now(),done:{},tried:{},since:Date.now()};
+ quizBlock=-1;$('quiz').classList.add('hide');
+ $('s1').classList.add('hide');$('s2').classList.remove('hide');$('rew').classList.remove('hide');
+ $('stage').classList.add('on');$('ph').classList.add('hide');$('yt').classList.remove('hide');
+ buildTL();
+ if(player&&player.loadVideoById){player.loadVideoById(data.videoId,0)}
+ else if(apiReady){mountPlayer(data.videoId)}else pending=data.videoId;
+ persist();
+ tick=setInterval(watch,400);
+}
+function mountPlayer(id){
+ const host=$('stage');let d=$('yt');
+ d.remove();d=document.createElement('div');d.id='yt';host.appendChild(d);
+ player=new YT.Player('yt',{videoId:id,playerVars:{playsinline:1,rel:0,modestbranding:1},events:{onStateChange:e=>{if(e.data===0&&S)endCheck()},onReady:()=>setTimeout(persist,1500)}});
+}
+function stopTick(){if(tick){clearInterval(tick);tick=null}}
+function buildTL(){
+ const ul=$('tl');ul.innerHTML='';
+ S.data.blocks.forEach((b,i)=>{
+  const li=document.createElement('li');li.dataset.i=i;if(S.done[i])li.className='done';
+  li.innerHTML='<span class="ts"></span><span class="t"></span>';
+  li.children[0].textContent=mmss(b.start);li.children[1].textContent=b.title+(S.done[i]?' ✓':'');
+  li.onclick=()=>{player.seekTo(b.start,true);player.playVideo()};
+  ul.appendChild(li);
+ });
+}
+function curBlock(t){const bs=S.data.blocks;for(let i=bs.length-1;i>=0;i--)if(t>=bs[i].start)return i;return 0}
+function watch(){
+ if(!S||!player||!player.getCurrentTime||quizBlock>=0)return;
+ const t=player.getCurrentTime(),c=curBlock(t);
+ [...$('tl').children].forEach((li,i)=>li.classList.toggle('cur',i===c));
+ if(Date.now()-lastSave>20000){lastSave=Date.now();persist()}
+ const bs=S.data.blocks;
+ for(let i=0;i<bs.length;i++){
+  if(!S.done[i]&&bs[i].quiz.length&&t>=bs[i].end-0.2&&t<bs[i].end+2.5){openQuiz(i);return}
+ }
+}
+function endCheck(){
+ const bs=S.data.blocks;
+ for(let i=bs.length-1;i>=0;i--){if(!S.done[i]&&bs[i].quiz.length&&quizBlock<0){openQuiz(i);return}}
+}
+
+/* Quiz */
+function openQuiz(i){
+ quizBlock=i;qIdx=S.tried[i]||0;
+ try{player.pauseVideo()}catch(e){}
+ $('s2').classList.add('hide');$('quiz').classList.remove('hide');
+ renderQ();
+}
+function renderQ(){
+ const b=S.data.blocks[quizBlock],q=b.quiz[qIdx];answered=false;
+ $('qc').textContent='Вопрос '+(qIdx+1)+' из '+b.quiz.length;
+ $('qt').textContent=q.question;$('fb').textContent='';$('fb').style.color='';
+ const o=$('qo');o.innerHTML='';o.className='';
+ const send=$('send');send.disabled=false;
+ if(q.type==='input'){
+  send.textContent='ОТПРАВИТЬ';
+  const w=document.createElement('div');w.className='inl';
+  const inp=document.createElement('input');inp.type='text';inp.id='ans';inp.autocomplete='off';inp.placeholder='Твой ответ';
+  inp.onkeydown=e=>{if(e.key==='Enter')submit()};
+  w.appendChild(inp);o.appendChild(w);
+ }else{
+  send.textContent='ОТВЕТИТЬ';
+  const land=matchMedia('(orientation:landscape) and (max-height:520px)').matches;
+  o.className='grid';
+  q.options.forEach((t,k)=>{
+   const lab=document.createElement('label');
+   lab.innerHTML='<input type="radio" name="o" value="'+k+'"><span></span>';
+   lab.lastChild.textContent=t;o.appendChild(lab);
+   const bt=document.createElement('button');bt.textContent=t;bt.onclick=()=>{if(!answered)submit(k)};o.appendChild(bt);
+  });
+  if(land)send.classList.add('hide');
+ }
+ if(q.type==='input'&&matchMedia('(orientation:landscape) and (max-height:520px)').matches){
+  const w=o.firstChild;w.appendChild(send);send.classList.remove('hide');
+ }else if(q.type==='input'){$('quiz').insertBefore(send,$('fb').nextSibling)}
+ if(q.type!=='input'&&!matchMedia('(orientation:landscape) and (max-height:520px)').matches){send.classList.remove('hide');$('quiz').insertBefore(send,$('fb').nextSibling)}
+}
+const norm=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}\s]/gu,'').replace(/\s+/g,' ').trim();
+function submit(pick){
+ if(answered)return;
+ const q=S.data.blocks[quizBlock].quiz[qIdx];let ok=false,given;
+ if(q.type==='input'){
+  given=$('ans').value;if(!norm(given))return;
+  const a=norm(q.answer),g=norm(given);ok=g===a||(a.length>3&&g.includes(a));
+ }else{
+  if(pick==null){const r=document.querySelector('input[name=o]:checked');if(!r)return;pick=+r.value}
+  ok=pick===+q.answer;
+  [...document.querySelectorAll('#qo label')].forEach((l,k)=>{if(k===+q.answer)l.classList.add('ok');else if(k===pick)l.classList.add('no')});
+  [...document.querySelectorAll('#qo button')].forEach((l,k)=>{if(k===+q.answer)l.classList.add('ok');else if(k===pick)l.classList.add('no')});
+ }
+ answered=true;$('send').disabled=true;
+ S.total++;if(ok)S.correct++;
+ $('fb').style.color=ok?'var(--ok)':'var(--bad)';
+ $('fb').textContent=ok?'Верно!':'Неверно. Правильный ответ: '+(q.type==='input'?q.answer:q.options[q.answer]);
+ qIdx++;S.tried[quizBlock]=qIdx;persist();
+ setTimeout(next,ok?900:2200);
+}
+function next(){
+ const b=S.data.blocks[quizBlock];
+ if(qIdx<b.quiz.length){renderQ();return}
+ S.done[quizBlock]=true;finishQuiz(false);
+}
+function finishQuiz(rewatch){
+ const i=quizBlock;quizBlock=-1;
+ $('quiz').classList.add('hide');$('s2').classList.remove('hide');$('send').classList.remove('hide');
+ buildTL();persist();
+ if(rewatch){player.seekTo(S.data.blocks[i].start,true)}
+ player.playVideo();
+}
+$('send').onclick=()=>submit();
+$('rew').onclick=()=>{
+ if(!S)return;
+ if(quizBlock>=0){finishQuiz(true);return}
+ const t=player.getCurrentTime(),c=curBlock(t);
+ player.seekTo(S.data.blocks[c].start,true);player.playVideo();
+};
+
+/* New session */
+$('plus').onclick=()=>{
+ persist();stopTick();S=null;quizBlock=-1;
+ try{player&&player.stopVideo()}catch(e){}
+ $('s2').classList.add('hide');$('quiz').classList.add('hide');$('rew').classList.add('hide');$('s1').classList.remove('hide');
+ $('stage').classList.remove('on');$('ph').classList.remove('hide');$('yt').classList.add('hide');
+ $('inp').value='';$('err').textContent='';
+ if(player){try{player.destroy()}catch(e){}player=null;const h=$('stage'),d=document.createElement('div');d.id='yt';d.className='hide';h.appendChild(d)}
+};
+addEventListener('orientationchange',()=>setTimeout(()=>{if(quizBlock>=0&&!answered)renderQ()},300));
+addEventListener('pagehide',persist);
+</script>
+</body>
+</html>
