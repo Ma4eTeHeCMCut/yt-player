@@ -51,15 +51,21 @@ textarea{width:100%;height:120px;border:1px solid var(--line);border-radius:8px;
  #bar,#tl,.rw,#side,#shade,.steps{display:none!important}
  main{max-width:none;padding:0}
  #stage,#stage.on{position:fixed;inset:0;width:100vw;height:100vh;aspect-ratio:auto;border:0}
- #quiz{position:fixed;inset:0;z-index:10;margin:0;border:0;border-radius:0;background:#000b;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:10px 16px}
- #qc{color:#cfd6dd}#qt{font-size:19px;margin:2px 0}
+ #quiz{position:fixed;inset:0;z-index:10;margin:0;border:0;border-radius:0;background:#000c;color:#fff;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 10px);display:grid;grid-template-columns:1fr 120px;grid-template-rows:auto auto 1fr auto auto;grid-template-areas:"qc qc" "qt qt" "gap gap" "qo send" "fb fb";gap:6px 10px}
+ #quiz.hide{display:none!important}
+ #qc{grid-area:qc;color:#cfd6dd}
+ #qt{grid-area:qt;font-size:19px;margin:0}
+ #qo{grid-area:qo}
+ #send{grid-area:send;margin:0}
+ #fb{grid-area:fb;color:#fff;margin:0;min-height:20px}
+ #quiz.mc #qo{grid-column:1/3}
+ #quiz.mc #send{display:none}
  #qo.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
- #qo.grid button{padding:16px 8px;border-radius:8px;border:1px solid #fff6;background:#fff2;color:#fff;font-size:17px}
- #qo input[type=text]{width:calc(100% - 110px);display:inline-block}
- #qo .inl{display:flex;gap:8px}#qo .inl .btn{width:100px;margin:0}
- #fb{color:#fff}
+ #qo.grid label{margin:0;justify-content:center;text-align:center;padding:16px 8px;border:1px solid #fff6;background:#fff2;color:#fff;font-size:17px}
+ #qo.grid input[type=radio]{display:none}
+ #qo.grid label.ok{background:#12805cb0}
+ #qo.grid label.no{background:#c23b3bb0}
 }
-@media (orientation:portrait),(min-height:521px){#qo.grid button{display:none}}
 </style>
 </head>
 <body>
@@ -103,11 +109,17 @@ textarea{width:100%;height:120px;border:1px solid var(--line);border-radius:8px;
 <script>
 const PROMPT=`Проанализируй это видео: [ВСТАВЬ ССЫЛКУ]
 
-Разбей его на смысловые блоки по 2-5 минут.
+Разбей его на смысловые блоки по 2-5 минут. Конец блока (end) — момент, когда мысль блока полностью завершена.
 Для каждого блока создай:
 - Таймкод начала и конца (в секундах)
 - Название блока
-- От 1 до 3 вопросов по содержанию блока (любые комбинации типов)
+- От 1 до 4 вопросов (количество выбирай по насыщенности блока, оно должно отличаться от блока к блоку)
+
+Правила для вопросов:
+- Вопросы задаются ПОСЛЕ просмотра блока и проверяют только то, что прозвучало между start и end этого же блока. Не спрашивай о том, что будет дальше в видео.
+- Типы: "multiple" (4 варианта, answer — номер правильного, начиная с 0) и "input" (короткий ответ: 1-3 слова или число).
+- Комбинируй типы свободно и неравномерно: только multiple, только input или любая смесь. Не повторяй один и тот же шаблон в разных блоках.
+- Правильный вариант в multiple не должен всегда стоять на одном месте.
 
 Верни результат СТРОГО в формате JSON:
 {
@@ -132,7 +144,7 @@ const pad=n=>String(n).padStart(2,'0');
 const fmt=s=>{s=Math.floor(s);return pad(s/3600|0)+':'+pad(s%3600/60|0)+':'+pad(s%60)};
 const mmss=s=>{s=Math.floor(s);return (s/60|0)+':'+pad(s%60)};
 const T0=Date.now();
-let S=null,player=null,apiReady=false,pending=null,quizBlock=-1,qIdx=0,answered=false,tick=null,lastSave=0;
+let qTok=0,S=null,player=null,apiReady=false,pending=null,quizBlock=-1,qIdx=0,answered=false,tick=null,lastSave=0;
 
 /* PWA manifest */
 try{const m={name:'Учись с YouTube',short_name:'YT Учёба',display:'standalone',background_color:'#14202b',theme_color:'#14202b',start_url:'.'};
@@ -194,7 +206,7 @@ function parseData(txt){
  d.blocks=d.blocks.map((b,i)=>{
   const st=+b.start,en=+b.end;
   if(!(en>st))throw new Error('Блок '+(i+1)+': неверные таймкоды');
-  const qz=(Array.isArray(b.quiz)?b.quiz:[]).slice(0,3).filter(q=>q&&q.question&&(q.type==='input'||Array.isArray(q.options)));
+  const qz=(Array.isArray(b.quiz)?b.quiz:[]).slice(0,4).filter(q=>q&&q.question&&(q.type==='input'||Array.isArray(q.options)));
   return{start:st,end:en,title:String(b.title||'Блок '+(i+1)),quiz:qz};
  });
  return d;
@@ -256,39 +268,34 @@ function endCheck(){
 
 /* Quiz */
 function openQuiz(i){
- quizBlock=i;qIdx=S.tried[i]||0;
+ qTok++;quizBlock=i;qIdx=S.tried[i]||0;
  try{player.pauseVideo()}catch(e){}
  $('s2').classList.add('hide');$('quiz').classList.remove('hide');
  renderQ();
 }
+const isLand=()=>matchMedia('(orientation:landscape) and (max-height:520px)').matches;
 function renderQ(){
  const b=S.data.blocks[quizBlock],q=b.quiz[qIdx];answered=false;
- $('qc').textContent='Вопрос '+(qIdx+1)+' из '+b.quiz.length;
- $('qt').textContent=q.question;$('fb').textContent='';$('fb').style.color='';
- const o=$('qo');o.innerHTML='';o.className='';
+ $('quiz').classList.toggle('mc',q.type!=='input');
+ $('qc').textContent='Вопрос '+(qIdx+1)+' из '+b.quiz.length+' • '+b.title;
+ $('qt').textContent=q.question;$('fb').textContent='';
+ const o=$('qo');o.innerHTML='';o.className='grid';
  const send=$('send');send.disabled=false;
  if(q.type==='input'){
   send.textContent='ОТПРАВИТЬ';
-  const w=document.createElement('div');w.className='inl';
   const inp=document.createElement('input');inp.type='text';inp.id='ans';inp.autocomplete='off';inp.placeholder='Твой ответ';
   inp.onkeydown=e=>{if(e.key==='Enter')submit()};
-  w.appendChild(inp);o.appendChild(w);
+  o.appendChild(inp);
  }else{
   send.textContent='ОТВЕТИТЬ';
-  const land=matchMedia('(orientation:landscape) and (max-height:520px)').matches;
-  o.className='grid';
   q.options.forEach((t,k)=>{
    const lab=document.createElement('label');
-   lab.innerHTML='<input type="radio" name="o" value="'+k+'"><span></span>';
-   lab.lastChild.textContent=t;o.appendChild(lab);
-   const bt=document.createElement('button');bt.textContent=t;bt.onclick=()=>{if(!answered)submit(k)};o.appendChild(bt);
+   const r=document.createElement('input');r.type='radio';r.name='o';r.value=k;
+   r.onchange=()=>{if(isLand()&&!answered)submit(k)};
+   const sp=document.createElement('span');sp.textContent=t;
+   lab.append(r,sp);o.appendChild(lab);
   });
-  if(land)send.classList.add('hide');
  }
- if(q.type==='input'&&matchMedia('(orientation:landscape) and (max-height:520px)').matches){
-  const w=o.firstChild;w.appendChild(send);send.classList.remove('hide');
- }else if(q.type==='input'){$('quiz').insertBefore(send,$('fb').nextSibling)}
- if(q.type!=='input'&&!matchMedia('(orientation:landscape) and (max-height:520px)').matches){send.classList.remove('hide');$('quiz').insertBefore(send,$('fb').nextSibling)}
 }
 const norm=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}\s]/gu,'').replace(/\s+/g,' ').trim();
 function submit(pick){
@@ -301,22 +308,22 @@ function submit(pick){
   if(pick==null){const r=document.querySelector('input[name=o]:checked');if(!r)return;pick=+r.value}
   ok=pick===+q.answer;
   [...document.querySelectorAll('#qo label')].forEach((l,k)=>{if(k===+q.answer)l.classList.add('ok');else if(k===pick)l.classList.add('no')});
-  [...document.querySelectorAll('#qo button')].forEach((l,k)=>{if(k===+q.answer)l.classList.add('ok');else if(k===pick)l.classList.add('no')});
  }
  answered=true;$('send').disabled=true;
  S.total++;if(ok)S.correct++;
  $('fb').style.color=ok?'var(--ok)':'var(--bad)';
  $('fb').textContent=ok?'Верно!':'Неверно. Правильный ответ: '+(q.type==='input'?q.answer:q.options[q.answer]);
  qIdx++;S.tried[quizBlock]=qIdx;persist();
- setTimeout(next,ok?900:2200);
+ const tk=++qTok;setTimeout(()=>{if(tk===qTok)next()},ok?900:2200);
 }
 function next(){
+ if(quizBlock<0)return;
  const b=S.data.blocks[quizBlock];
  if(qIdx<b.quiz.length){renderQ();return}
  S.done[quizBlock]=true;finishQuiz(false);
 }
 function finishQuiz(rewatch){
- const i=quizBlock;quizBlock=-1;
+ qTok++;const i=quizBlock;quizBlock=-1;
  $('quiz').classList.add('hide');$('s2').classList.remove('hide');$('send').classList.remove('hide');
  buildTL();persist();
  if(rewatch){player.seekTo(S.data.blocks[i].start,true)}
